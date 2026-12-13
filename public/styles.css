@@ -523,6 +523,9 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 /* ---------- footer ---------- */
 .foot { max-width: 720px; margin: 0 auto; padding: 0 18px 40px; font-size: 13px; color: var(--muted); }
 .foot p { margin: 0 0 10px; }
+.coin { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--yellow-soft); color: var(--ink); }
+.foot .coin p { flex: 1 1 240px; margin: 0; font-size: 14px; font-weight: 600; }
+.coin code { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font: 600 12px/1.6 ui-monospace, Consolas, monospace; word-break: break-all; }
 .foot .follow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; color: var(--ink); font-weight: 600; font-size: 15px; }
 
 /* ---------- toast ---------- */

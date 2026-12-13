@@ -640,6 +640,13 @@ document.querySelectorAll('[data-want]').forEach((b) => b.addEventListener('clic
 document.querySelectorAll('[data-gender]').forEach((b) => b.addEventListener('click', () => setGender(b.dataset.gender)));
 renderToken();
 
+// ---------- $HATE ----------
+$('copy-ca').addEventListener('click', async () => {
+  const ca = $('ca').textContent.trim();
+  try { await navigator.clipboard.writeText(ca); toast('Address copied'); }
+  catch { getSelection().selectAllChildren($('ca')); toast('Long-press the address to copy it'); }
+});
+
 // ---------- sponsors ----------
 // Paid slots come from sponsors.js; the rest show as open, plus one tile on how to book.
 function renderSponsors() {

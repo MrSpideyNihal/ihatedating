@@ -1,6 +1,6 @@
-import { DECK, DECK_VERSION, PER_PERSON, DAILY_SHARED } from './deck.js';
-import { SPONSORS, SLOTS, CONTACT_URL } from './sponsors.js';
-import { randomNick } from './nickname.js';
+import { DECK, DECK_VERSION, PER_PERSON, DAILY_SHARED } from './deck.js?v=202612132045';
+import { SPONSORS, SLOTS, CONTACT_URL } from './sponsors.js?v=202612132045';
+import { randomNick } from './nickname.js?v=202612132045';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -582,7 +582,7 @@ if (window.visualViewport) {
 // this browser and used up the first time it lands. Paid tokens: bought through Dodo,
 // counted by the matchmaker against a random pass code this browser keeps; strict, and
 // spent only when the match lands. Your gender and wish go to the matchmaker only.
-const FOLLOWS = ['x', 'p', 'v'];
+const FOLLOWS = ['x', 'p', 'u'];
 const followCount = () => FOLLOWS.filter((f) => followed.includes(f)).length;
 const unlocked = () => followCount() === FOLLOWS.length;
 let freeUsed = store.get('ihd.free') === 'used';
@@ -639,7 +639,7 @@ function renderToken() {
     : m === 'free' ? `Free token on: about a 7 in 10 chance your next match is ${wantLabel()}.`
     : freeAvail() || paidLeft > 0 ? 'Now pick who you want to meet.'
     : freeUsed ? `Your free token is used.${payOn ? ' Buy a token to choose again.' : ''}`
-    : `Follow all ${FOLLOWS.length} for a free token.${followCount() ? ` ${followsLeft} left.` : ''}`;
+    : `Do all ${FOLLOWS.length} for a free token.${followCount() ? ` ${followsLeft} left.` : ''}`;
   $('teaser-sub').textContent = m === 'paid' ? `Token on: ${want === 'f' ? 'women' : 'men'} only ✓ (${paidLeft} left)`
     : m === 'free' ? `Free token on: mostly ${want === 'f' ? 'women' : 'men'} ✓`
     : open ? 'Token ready! Tap to pick who you meet.'

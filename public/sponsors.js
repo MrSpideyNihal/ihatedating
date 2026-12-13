@@ -7,7 +7,10 @@
 //
 // Only list brands that have actually agreed to sponsor the site.
 
-export const SPONSORS = [];
+export const SPONSORS = [
+  { name: 'Uncensored AI', tagline: 'Chat, images, voice and characters. Try free.', url: 'https://uncensored.com/?utm_source=ihatedating',
+    logo: '/sponsors/uncensored.png', badge: 'Ad' },
+];
 
 export const SLOTS = 3;                              // sponsor tiles shown, filled or open
 export const CONTACT_URL = 'https://x.com/Nihal_rodge';

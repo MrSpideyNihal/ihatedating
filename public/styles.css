@@ -478,6 +478,8 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 }
 .step .tick { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; font-size: 12px; }
 .step.done { background: var(--love-soft); }
+.step-logo { flex: none; width: 22px; height: 22px; border-radius: 6px; object-fit: cover; }
+.ad-tag { margin-left: auto; padding: 1px 6px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--card); font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
 .step.done .tick { background: var(--love); }
 .step.done .tick::after { content: "✓"; }
 .token-step { margin: 12px 0 6px; font-size: 13px; font-weight: 800; }

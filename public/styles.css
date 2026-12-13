@@ -482,6 +482,10 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 .step.done .tick::after { content: "✓"; }
 .token-step { margin: 12px 0 6px; font-size: 13px; font-weight: 800; }
 .chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.token-buy { margin-top: 12px; padding-top: 2px; border-top: 2px dashed #e2cf8f; }
+.token-buy-sub { margin: 0 0 4px; font-size: 13px; color: #4a443b; }
+.token-left { font-size: 13px; font-weight: 800; }
+.link-btn { margin-top: 8px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .token-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .token-row .chip-btn { margin-left: 0; }
 .token-lbl { min-width: 76px; font-size: 13px; font-weight: 700; }
@@ -527,6 +531,16 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 .foot .coin p { flex: 1 1 240px; margin: 0; font-size: 14px; font-weight: 600; }
 .coin code { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font: 600 12px/1.6 ui-monospace, Consolas, monospace; word-break: break-all; }
 .foot .follow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; color: var(--ink); font-weight: 600; font-size: 15px; }
+
+/* ---------- terms / refund / privacy pages ---------- */
+.doc { max-width: 720px; }
+.doc h1 { font-size: clamp(32px, 7vw, 44px); }
+.doc h2 { margin: 26px 0 6px; font-size: 22px; }
+.doc p, .doc li { color: #3a352d; }
+.doc li { margin-bottom: 8px; }
+.doc a, .doc-links a { color: var(--ink); }
+.doc-links { margin-top: 28px; font-size: 13px; font-weight: 600; }
+a.logo { color: var(--ink); text-decoration: none; }
 
 /* ---------- toast ---------- */
 .toast {

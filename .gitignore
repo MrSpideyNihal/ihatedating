@@ -1,3 +1,4 @@
 node_modules
 .wrangler
 *.local.md
+.dev.vars

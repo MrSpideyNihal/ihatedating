@@ -1,7 +1,8 @@
 // I Hate Dating matchmaker. One Durable Object holds every open WebSocket, pairs each
 // person with the waiting stranger who disagrees with them the most, and relays chat
-// messages between the pair. Messages pass through memory only: nothing is written to
-// storage and nothing is logged.
+// messages between the pair. Chat messages pass through memory only: they are never
+// written to storage or logged. The only thing stored is paid match tokens: a random pass
+// code, how many tokens it has left, and which Dodo payment IDs were credited to it.
 //
 // Sockets use the hibernation API, so the object can be evicted while sockets stay
 // open. All state that matters lives on each socket (serializeAttachment) and sockets
@@ -20,7 +21,9 @@ const REPORTS_TO_KICK = 3;
 const AVOID_CAP = 40;         // people you reported or swiped left on
 const RECENT_CAP = 3;         // last people you skipped, so "next" finds someone new
 const RECENT_MS = 90 * 1000;  // ...for this long, so quiet hours don't leave two people stuck
-const WANT_ODDS = 0.7;        // a match token picks its gender this often, when one is waiting
+const WANT_ODDS = 0.7;        // a free token picks its gender this often, when one is waiting
+const REFUND_MS = 30 * 1000;  // a paid token comes back if the other person leaves this fast
+const MAX_QTY = 100;          // tokens one payment can credit
 
 export class Matchmaker extends DurableObject {
   constructor(ctx, env) {
@@ -29,10 +32,15 @@ export class Matchmaker extends DurableObject {
     this.typingAt = new Map();
     // Keepalive pings are answered without waking the object.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS passes (pass TEXT PRIMARY KEY, remaining INTEGER NOT NULL, created INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS payments (payment_id TEXT PRIMARY KEY, pass TEXT NOT NULL, qty INTEGER NOT NULL, at INTEGER NOT NULL)');
   }
 
   async fetch(request) {
-    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+    // Token routes are only reachable through the binding from our Pages Functions:
+    // the public /ws function forwards WebSocket upgrades and nothing else.
+    if (request.headers.get('Upgrade') !== 'websocket') return this.tokenRoute(request);
     const url = new URL(request.url);
     let answers = url.searchParams.get('a') || '';
     const v = url.searchParams.get('v');
@@ -49,6 +57,7 @@ export class Matchmaker extends DurableObject {
     server.serializeAttachment({
       id, nick: cleanNick(url.searchParams.get('n')), a: answers,
       s: 'idle', p: null, since: 0, last: null, avoid: [], recent: [], liked: [], reports: [], g: '', w: '',
+      pass: '', paid: false, spentAt: 0,
     });
     send(server, { t: 'hi', id, online: this.online() });
     return new Response(null, { status: 101, webSocket: client });
@@ -72,11 +81,16 @@ export class Matchmaker extends DurableObject {
         break;
       }
       case 'pref': {
-        // Your own gender and your match token (the gender you want). Both optional,
-        // both self-declared, and never sent to anyone else.
+        // Your own gender and the gender you want. Both optional and self-declared; the
+        // other person is never sent yours. With a paid pass that still has tokens left and
+        // paid !== false, the wanted gender is strict and a token is spent on the match.
         me.g = m.g === 'm' || m.g === 'f' ? m.g : '';
         me.w = m.w === 'm' || m.w === 'f' ? m.w : '';
+        if (typeof m.pass === 'string' && m.pass.length <= 64) me.pass = this.remaining(m.pass) === null ? '' : m.pass;
+        const left = me.pass ? this.remaining(me.pass) : 0;
+        me.paid = Boolean(me.w && left > 0 && m.paid !== false);
         ws.serializeAttachment(me);
+        if (me.pass) send(ws, { t: 'tokens', left });
         if (me.s === 'wait') this.tryMatch(ws, me);
         break;
       }
@@ -190,10 +204,12 @@ export class Matchmaker extends DurableObject {
         them.p = null;
         them.last = me.id;
         addRecent(them, me.id);
+        this.refundIfQuick(other, them); // I left fast: they get their paid token back
         other.serializeAttachment(them);
         send(other, { t: 'left', why });
       }
     }
+    me.spentAt = 0; // I ended it myself: no refund for me
     if (me.p) {
       me.last = me.p;
       addRecent(me, me.p);
@@ -204,6 +220,7 @@ export class Matchmaker extends DurableObject {
   }
 
   partnerGone(ws, me) {
+    this.refundIfQuick(ws, me);
     me.last = me.p;
     me.s = 'idle';
     me.p = null;
@@ -222,9 +239,9 @@ export class Matchmaker extends DurableObject {
 
   // Pair me with the waiting person I disagree with most. Ties go to whoever has waited
   // longest. People either of us reported, swiped left on or just skipped are left out.
-  // Match tokens: when either of us holds one and the other isn't the gender asked for,
-  // the pair is skipped 7 times in 10. The token holder keeps waiting for the right
-  // person, but still gets matched eventually if nobody comes.
+  // Gender wishes: with a paid token the wrong gender is always skipped (the holder can
+  // turn that off and keep the token). Otherwise the pair is skipped 7 times in 10, so
+  // the person still gets matched eventually if nobody right comes.
   tryMatch(ws, me) {
     let best = null;
     for (const other of this.ctx.getWebSockets()) {
@@ -233,8 +250,9 @@ export class Matchmaker extends DurableObject {
       if (!them || them.s !== 'wait' || them.id === me.id) continue;
       if (me.avoid.includes(them.id) || isRecent(me, them.id)) continue;
       if (them.avoid.includes(me.id) || isRecent(them, me.id)) continue;
-      if (them.w && them.w !== me.g && Math.random() < WANT_ODDS) continue;
-      if (me.w && me.w !== them.g && Math.random() < WANT_ODDS) continue;
+      // Paid tokens are strict: never matched with the wrong gender. Free ones skip 7 in 10.
+      if (them.w && them.w !== me.g && (them.paid || Math.random() < WANT_ODDS)) continue;
+      if (me.w && me.w !== them.g && (me.paid || Math.random() < WANT_ODDS)) continue;
       const { clash, shared } = compare(me.a, them.a);
       const score = clash * 1000 - (shared - clash) * 10;
       if (!best || score > best.score || (score === best.score && them.since < best.them.since)) {
@@ -246,12 +264,80 @@ export class Matchmaker extends DurableObject {
     const { other, them } = best;
     me.s = 'chat'; me.p = them.id;
     them.s = 'chat'; them.p = me.id;
+    // Spend tokens before anyone hears about the match. tok tells only the holder.
+    const mine = this.useToken(me, them);
+    const theirs = this.useToken(them, me);
     ws.serializeAttachment(me);
     other.serializeAttachment(them);
     const online = this.online();
-    send(ws, { t: 'match', id: them.id, nick: them.nick, a: them.a, online });
-    send(other, { t: 'match', id: me.id, nick: me.nick, a: me.a, online });
+    send(ws, { t: 'match', id: them.id, nick: them.nick, a: them.a, online, ...mine });
+    send(other, { t: 'match', id: me.id, nick: me.nick, a: me.a, online, ...theirs });
   }
+
+  // ---------- paid match tokens ----------
+
+  remaining(pass) {
+    const row = this.sql.exec('SELECT remaining FROM passes WHERE pass = ?', pass).toArray()[0];
+    return row ? row.remaining : null;
+  }
+
+  // x just got matched with y. Paid: spend one token if y is the gender x asked for (the
+  // strict matching above makes that the only way a paid holder gets matched). Free: say
+  // so when it landed, so the browser can mark its one free token as used.
+  useToken(x, y) {
+    x.spentAt = 0;
+    if (!x.w || y.g !== x.w) return {};
+    if (!x.paid) return { tok: 'free' };
+    this.sql.exec('UPDATE passes SET remaining = remaining - 1 WHERE pass = ? AND remaining > 0', x.pass);
+    const left = this.remaining(x.pass) || 0;
+    x.spentAt = Date.now();
+    if (!left) x.paid = false;
+    return { tok: 'paid', left };
+  }
+
+  // The other person left within REFUND_MS of a paid match: give the token back.
+  refundIfQuick(ws, att) {
+    if (!att.spentAt || Date.now() - att.spentAt > REFUND_MS || !att.pass) { att.spentAt = 0; return; }
+    att.spentAt = 0;
+    this.sql.exec('UPDATE passes SET remaining = remaining + 1 WHERE pass = ?', att.pass);
+    const left = this.remaining(att.pass) || 0;
+    if (att.w && left > 0) att.paid = true;
+    send(ws, { t: 'refund', left });
+  }
+
+  // POST /credit {payment_id, qty, pass?} after a Pages Function has checked the payment
+  // with Dodo. Each payment credits once; a repeat returns the pass it went to.
+  // POST /balance {pass} -> {remaining}.
+  async tokenRoute(request) {
+    const path = new URL(request.url).pathname;
+    if (request.method !== 'POST') return new Response('Not here', { status: 404 });
+    let body;
+    try { body = await request.json(); } catch { return Response.json({ error: 'bad json' }, { status: 400 }); }
+    if (path === '/balance') {
+      const left = typeof body.pass === 'string' ? this.remaining(body.pass) : null;
+      return Response.json({ remaining: left ?? 0, known: left !== null });
+    }
+    if (path !== '/credit') return new Response('Not here', { status: 404 });
+    const id = String(body.payment_id || '');
+    const qty = Math.min(MAX_QTY, Math.max(1, Math.floor(Number(body.qty) || 1)));
+    if (!/^pay_[A-Za-z0-9]{6,60}$/.test(id)) return Response.json({ error: 'bad payment id' }, { status: 400 });
+    const done = this.sql.exec('SELECT pass FROM payments WHERE payment_id = ?', id).toArray()[0];
+    if (done) return Response.json({ pass: done.pass, remaining: this.remaining(done.pass) ?? 0, already: true });
+    let pass = typeof body.pass === 'string' && this.remaining(body.pass) !== null ? body.pass : '';
+    const now = Date.now();
+    if (!pass) {
+      pass = newPass();
+      this.sql.exec('INSERT INTO passes (pass, remaining, created) VALUES (?, 0, ?)', pass, now);
+    }
+    this.sql.exec('UPDATE passes SET remaining = remaining + ? WHERE pass = ?', qty, pass);
+    this.sql.exec('INSERT INTO payments (payment_id, pass, qty, at) VALUES (?, ?, ?, ?)', id, pass, qty, now);
+    return Response.json({ pass, remaining: this.remaining(pass), already: false });
+  }
+}
+
+function newPass() {
+  const b = crypto.getRandomValues(new Uint8Array(18));
+  return 'ps_' + btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 function compare(a, b) {

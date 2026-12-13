@@ -364,7 +364,9 @@ function onMessage(m) {
         ? 'Nobody free who disagrees enough yet. Stay here, we match you the moment someone joins.'
         : 'You\'re the only one here right now. Stay on this screen, or send the link to someone you disagree with.');
       break;
-    case 'match': setOnline(m.online); startChat(m); break;
+    case 'match': setOnline(m.online); startChat(m); tokenUsed(m); break;
+    case 'tokens': if (typeof m.left === 'number') { paidLeft = m.left; renderToken(); } break;
+    case 'refund': setPaidLeft(m.left, 'They left fast, so your token is back.'); break;
     case 'msg': bubble(m.x, 'them'); setTyping(false); break;
     case 'typing': setTyping(true); break;
     case 'left':
@@ -575,11 +577,24 @@ if (window.visualViewport) {
   fit();
 }
 
-// ---------- match token ----------
-// Follows can't be checked, so clicking all three follow links unlocks it. The token
-// and your gender go to the matchmaker only; the other person never sees them.
-const unlocked = () => ['x', 'g', 'c'].every((f) => followed.includes(f));
-function sendPref() { send({ t: 'pref', g: gender || '', w: unlocked() ? want : '' }); }
+// ---------- match tokens ----------
+// Free token: clicking all four follow links (follows can't be checked) gives one, kept in
+// this browser and used up the first time it lands. Paid tokens: bought through Dodo,
+// counted by the matchmaker against a random pass code this browser keeps; strict, and
+// spent only when the match lands. Your gender and wish go to the matchmaker only.
+const FOLLOWS = ['x', 'p', 'v'];
+const followCount = () => FOLLOWS.filter((f) => followed.includes(f)).length;
+const unlocked = () => followCount() === FOLLOWS.length;
+let freeUsed = store.get('ihd.free') === 'used';
+let pass = store.get('ihd.pass') || '';
+let paidLeft = 0;
+let payOn = false;
+let usePaid = true;
+const freeAvail = () => unlocked() && !freeUsed;
+const canPick = () => paidLeft > 0 || freeAvail();
+const mode = () => (!want ? '' : paidLeft > 0 && usePaid ? 'paid' : freeAvail() ? 'free' : '');
+const wantLabel = () => (want === 'f' ? 'a woman' : 'a man');
+function sendPref() { send({ t: 'pref', g: gender || '', w: mode() ? want : '', pass, paid: mode() === 'paid' }); }
 
 function setGender(g) {
   gender = g;
@@ -605,7 +620,7 @@ $('token-open').addEventListener('click', () => {
 });
 
 function renderToken() {
-  const open = unlocked();
+  const open = canPick();
   document.querySelectorAll('.step[data-follow]').forEach((a) => a.classList.toggle('done', followed.includes(a.dataset.follow)));
   $('token-lock').hidden = open;
   document.querySelectorAll('[data-want]').forEach((b) => {
@@ -613,32 +628,131 @@ function renderToken() {
     b.setAttribute('aria-pressed', String(open && b.dataset.want === want));
   });
   document.querySelectorAll('[data-gender]').forEach((b) => b.setAttribute('aria-pressed', String(gender !== null && b.dataset.gender === gender)));
-  const left = 3 - ['x', 'g', 'c'].filter((f) => followed.includes(f)).length;
-  $('teaser-sub').textContent = !open ? 'Women, men or anyone. Free.'
-    : want ? `On: you'll mostly meet ${want === 'f' ? 'women' : 'men'} ✓` : 'Unlocked! Tap to pick who you meet.';
-  $('token-sub').textContent = !open
-    ? `Free. Follow me on all 3 to unlock it.${left < 3 ? ` ${left} left.` : ''}`
-    : want
-      ? `On! You'll mostly meet ${want === 'f' ? 'women' : 'men'} now.`
-      : 'Unlocked! Now pick who you want to meet.';
+  $('token-buy').hidden = !payOn;
+  $('paid-left').textContent = paidLeft > 0 ? `You have ${paidLeft} token${paidLeft === 1 ? '' : 's'}` : '';
+  $('paid-anyone').hidden = !(paidLeft > 0 && want);
+  $('paid-anyone').textContent = usePaid ? 'Match with anyone this time (keeps your token)' : 'Use my token again';
+  const m = mode();
+  const followsLeft = FOLLOWS.length - followCount();
+  $('token-sub').textContent = m === 'paid'
+    ? `Token on: you'll only be matched with someone who says they're ${wantLabel()}. ${paidLeft} left.`
+    : m === 'free' ? `Free token on: about a 7 in 10 chance your next match is ${wantLabel()}.`
+    : freeAvail() || paidLeft > 0 ? 'Now pick who you want to meet.'
+    : freeUsed ? `Your free token is used.${payOn ? ' Buy a token to choose again.' : ''}`
+    : `Follow all ${FOLLOWS.length} for a free token.${followCount() ? ` ${followsLeft} left.` : ''}`;
+  $('teaser-sub').textContent = m === 'paid' ? `Token on: ${want === 'f' ? 'women' : 'men'} only ✓ (${paidLeft} left)`
+    : m === 'free' ? `Free token on: mostly ${want === 'f' ? 'women' : 'men'} ✓`
+    : open ? 'Token ready! Tap to pick who you meet.'
+    : freeUsed && payOn ? 'Free token used. Get a token to choose again.'
+    : 'Women, men or anyone. Free.';
 }
+
+// After a match: the matchmaker says which token it used, only to its holder.
+function tokenUsed(m) {
+  if (m.tok === 'paid') {
+    paidLeft = m.left || 0;
+    toast(`Token used: they say they're ${wantLabel()}. ${paidLeft} left.`, 4000);
+  } else if (m.tok === 'free') {
+    freeUsed = true;
+    store.set('ihd.free', 'used');
+    toast(`Free token used: they say they're ${wantLabel()}.`, 4000);
+  } else return;
+  renderToken();
+  sendPref();
+}
+
+function setPaidLeft(n, note) {
+  paidLeft = n || 0;
+  renderToken();
+  sendPref();
+  if (note) toast(note, 4000);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  let data = {};
+  try { data = await res.json(); } catch {}
+  return { ok: res.ok, status: res.status, data };
+}
+
+// Payments: the buy button only appears when the site says they're switched on.
+async function loadTokens() {
+  const cfg = await api('/api/token/config').catch(() => null);
+  payOn = Boolean(cfg?.ok && cfg.data.enabled);
+  if (cfg?.data?.price) $('token-price').textContent = cfg.data.price;
+  if (pass) {
+    const b = await api('/api/token/balance', { pass }).catch(() => null);
+    if (b?.ok) paidLeft = b.data.remaining || 0;
+  }
+  renderToken();
+  const q = new URLSearchParams(location.search);
+  const pid = q.get('payment_id');
+  if (pid) {
+    history.replaceState(null, '', location.pathname);
+    if (q.get('status') && q.get('status') !== 'succeeded') toast("That payment didn't go through.", 4000);
+    else claimPayment(pid);
+  }
+}
+
+// Dodo sends the buyer back right away; the payment can take a few seconds to settle.
+async function claimPayment(id, tries = 6) {
+  const r = await api('/api/token/claim', { payment_id: id, pass }).catch(() => null);
+  if (r?.ok) {
+    pass = r.data.pass;
+    store.set('ihd.pass', pass);
+    openTokenBox();
+    return setPaidLeft(r.data.remaining, r.data.already ? `Restored: you have ${r.data.remaining} token${r.data.remaining === 1 ? '' : 's'}.` : 'Token added! Now pick who you want to meet.');
+  }
+  const settling = r?.status === 402 && ['processing', 'requires_customer_action', 'requires_confirmation'].includes(r.data.status);
+  if ((settling || !r || r.status >= 500) && tries > 1) {
+    toast('Confirming your payment…');
+    return setTimeout(() => claimPayment(id, tries - 1), 3000);
+  }
+  toast(r?.data?.error || 'Could not add the token. Use "Restore with payment ID" with the ID from your receipt.', 6000);
+}
+
+function openTokenBox() {
+  if (document.body.dataset.screen !== 'intro' || tokenOpen) return;
+  $('token-open').click();
+}
+
+$('buy-token').addEventListener('click', async () => {
+  const b = $('buy-token');
+  b.disabled = true;
+  const r = await api('/api/token/buy', {}).catch(() => null);
+  if (r?.ok && r.data.url) { location.href = r.data.url; return; }
+  b.disabled = false;
+  toast(r?.data?.error || 'Could not open checkout, try again.');
+});
+$('restore-token').addEventListener('click', () => {
+  const id = (prompt('Paste your payment ID. It starts with "pay_" and is in your payment receipt email.') || '').trim();
+  if (id) claimPayment(id, 1);
+});
+$('paid-anyone').addEventListener('click', () => {
+  usePaid = !usePaid;
+  renderToken();
+  sendPref();
+});
 
 document.querySelectorAll('[data-follow]').forEach((a) => a.addEventListener('click', () => {
   if (!followed.includes(a.dataset.follow)) followed += a.dataset.follow;
   store.set('ihd.follow', followed);
   const was = !$('token-lock').hidden;
   renderToken();
-  if (was && unlocked()) { toast('Unlocked! Now pick who you want to meet.'); sendPref(); }
+  if (was && unlocked() && !freeUsed) { toast('Free token unlocked! Now pick who you want to meet.'); sendPref(); }
 }));
 document.querySelectorAll('[data-want]').forEach((b) => b.addEventListener('click', () => {
   want = b.dataset.want;
   store.set('ihd.w', want);
   renderToken();
   sendPref();
-  if (want) toast(`Done. You'll mostly meet ${want === 'f' ? 'women' : 'men'}.`);
+  if (want) toast(mode() === 'paid' ? `Done. You'll only meet people who say they're ${want === 'f' ? 'women' : 'men'}.` : `Done. You'll mostly meet ${want === 'f' ? 'women' : 'men'}.`);
 }));
 document.querySelectorAll('[data-gender]').forEach((b) => b.addEventListener('click', () => setGender(b.dataset.gender)));
 renderToken();
+loadTokens();
 
 // ---------- $HATE ----------
 $('copy-ca').addEventListener('click', async () => {

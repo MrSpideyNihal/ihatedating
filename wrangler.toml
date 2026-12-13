@@ -1,0 +1,8 @@
+name = "ihatedating"
+pages_build_output_dir = "public"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "MATCH"
+class_name = "Matchmaker"
+script_name = "ihatedating-match"

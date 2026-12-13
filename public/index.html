@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>I Hate Dating — chat with your total opposite</title>
+  <meta name="description" content="Swipe what you love and hate. We match you with a stranger who disagrees with you on everything. No login. Nothing saved.">
+  <meta property="og:title" content="I Hate Dating — chat with your total opposite">
+  <meta property="og:description" content="Swipe what you love and hate. We match you with a stranger who disagrees with you on everything. No login. Nothing saved.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="theme-color" content="#faf6ec">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 56 8 32a13 13 0 0 1 24-17 13 13 0 0 1 24 17z' fill='%23f6d868' stroke='%231f1b16' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='m32 15-5 12 9 6-6 12' fill='none' stroke='%231f1b16' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-screen="intro">
+  <div class="tape" aria-hidden="true"><div class="tape-run">
+    <span>No login</span><span>Nothing saved</span><span>18+ only</span><span>Opposites only</span><span>Be nice. Or at least funny.</span>
+    <span>No login</span><span>Nothing saved</span><span>18+ only</span><span>Opposites only</span><span>Be nice. Or at least funny.</span>
+  </div></div>
+
+  <header class="top">
+    <button class="logo" id="home" type="button" aria-label="I Hate Dating home">i hate <s>dating</s><span>.</span></button>
+    <div class="top-meta">
+      <span class="pill" id="online-pill" hidden><i class="dot" aria-hidden="true"></i><b id="online">0</b><span class="on-lbl">&nbsp;online</span></span>
+      <a class="pill pill-dark" href="https://x.com/Nihal_rodge" data-follow="x" target="_blank" rel="noopener" aria-label="Follow @Nihal_rodge on X"><span class="ico" aria-hidden="true">𝕏</span><span class="lbl">Follow @Nihal_rodge</span></a>
+      <a class="pill pill-link" href="https://github.com/MrSpideyNihal" data-follow="g" target="_blank" rel="noopener" aria-label="Follow on GitHub"><svg class="ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span class="lbl">GitHub</span></a>
+      <a class="pill pill-coffee" href="https://buymeacoffee.com/nihalrodge" data-follow="c" target="_blank" rel="noopener" aria-label="Buy me a coffee"><svg class="ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M1.5 6h9.5v4.5A3.5 3.5 0 0 1 7.5 14h-2.5A3.5 3.5 0 0 1 1.5 10.5zM11 7h1.3a2.2 2.2 0 0 1 0 4.4H11v-1.4h1.3a.8.8 0 0 0 0-1.6H11z"/><path d="M4.5 1.2c0 1.2 1.2 1.2 1.2 2.6M7.5 1.2c0 1.2 1.2 1.2 1.2 2.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span class="lbl">Buy me a coffee</span></a>
+    </div>
+  </header>
+
+  <!-- ---------- intro ---------- -->
+  <main class="screen" id="s-intro">
+    <section class="hero">
+      <p class="kicker">Anonymous chat for people who disagree</p>
+      <h1>Swipe what you hate.<br>Meet your <mark>total opposite.</mark></h1>
+      <p class="lede">Love or hate 10 hot takes. We find the stranger online right now who disagrees with you the most. Then you chat. Then you argue.</p>
+
+      <div class="sticker-row" aria-hidden="true">
+        <span class="sticker s-hate">🍍 HATE</span>
+        <span class="sticker s-vs">vs</span>
+        <span class="sticker s-love">🍍 LOVE</span>
+      </div>
+
+      <div class="you-card">
+        <span class="you-label">You'll chat as</span>
+        <b id="nick">…</b>
+        <button class="chip-btn" id="reroll" type="button" aria-label="New random name">🎲 New name</button>
+      </div>
+
+      <button class="token-teaser" id="token-open" type="button" aria-controls="token" aria-expanded="false">
+        <span class="token-ticket" aria-hidden="true">🎟️</span>
+        <span class="teaser-text"><b>Choose who you meet</b><span id="teaser-sub">Women, men or anyone. Free.</span></span>
+        <span class="teaser-arrow" aria-hidden="true">→</span>
+      </button>
+
+      <label class="age">
+        <input type="checkbox" id="age">
+        <span>I'm 18 or older and I'll keep it respectful. Strangers here are anonymous, so never share your number, address or socials.</span>
+      </label>
+
+      <div class="cta-row">
+        <button class="btn btn-big btn-yellow" id="start" type="button" disabled>Start swiping</button>
+        <button class="btn btn-big" id="quick" type="button" hidden disabled>Use my last swipes</button>
+      </div>
+      <p class="note" id="age-hint">Tick the box above to start.</p>
+    </section>
+  </main>
+
+  <!-- ---------- deck ---------- -->
+  <main class="screen" id="s-deck" hidden>
+    <div class="deck-head">
+      <p class="kicker">Love it or hate it?</p>
+      <div class="progress"><i id="progress-fill"></i></div>
+      <p class="count"><b id="deck-count">1</b> / <span id="deck-total">10</span></p>
+    </div>
+    <div class="stack" id="stack" aria-live="polite"></div>
+    <div class="deck-btns">
+      <button class="round round-hate" id="btn-hate" type="button" aria-label="Hate it">💀<small>Hate</small></button>
+      <button class="round round-skip" id="btn-skip" type="button" aria-label="Skip">🤷<small>Meh</small></button>
+      <button class="round round-love" id="btn-love" type="button" aria-label="Love it">❤️<small>Love</small></button>
+    </div>
+    <p class="note center">Drag the card left to hate, right to love. Arrow keys work too.</p>
+  </main>
+
+  <!-- ---------- waiting ---------- -->
+  <main class="screen" id="s-wait" hidden>
+    <section class="wait">
+      <div class="radar" aria-hidden="true"><i></i><i></i><i></i><span>💔</span></div>
+      <h2 id="wait-title">Hunting your opposite…</h2>
+      <p class="lede" id="wait-sub">Connecting…</p>
+      <div class="takes" id="takes"></div>
+      <div class="cta-row">
+        <button class="btn" id="redo" type="button">Redo my swipes</button>
+        <button class="btn btn-ghost" id="cancel" type="button">Stop looking</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ---------- chat ---------- -->
+  <main class="screen chat" id="s-chat" hidden>
+    <div class="chat-head">
+      <div class="who">
+        <span class="avatar" id="them-avatar" aria-hidden="true">?</span>
+        <div class="who-text">
+          <b id="them-nick">Stranger</b>
+          <span id="them-status">Your opposite</span>
+        </div>
+      </div>
+      <div class="head-btns">
+        <button class="btn btn-small btn-red" id="report" type="button">🚩 Report</button>
+        <button class="btn btn-small btn-yellow" id="next" type="button">Next ⏭</button>
+      </div>
+    </div>
+    <div class="clash" id="clash">
+      <div class="clash-top">
+        <span class="clash-score" id="clash-score"></span>
+        <span class="clash-tag" id="clash-tag"></span>
+      </div>
+      <div class="meter"><i id="clash-fill"></i></div>
+      <div class="clash-chips" id="clash-chips"></div>
+    </div>
+    <ol class="log" id="log" aria-live="polite"></ol>
+    <form class="composer" id="composer" autocomplete="off">
+      <input id="text" maxlength="300" placeholder="Say something they'll disagree with…" enterkeyhint="send" aria-label="Message">
+      <button class="btn btn-yellow" id="send" type="submit">Send</button>
+    </form>
+  </main>
+
+  <!-- ---------- match token (intro and waiting screens) ---------- -->
+  <section class="token-wrap" id="token" aria-labelledby="token-title">
+    <div class="card token">
+      <div class="token-head">
+        <span class="token-ticket" aria-hidden="true">🎟️</span>
+        <div>
+          <h2 id="token-title">Choose who you meet</h2>
+          <p id="token-sub">Free. Follow me on all 3 to unlock it.</p>
+        </div>
+      </div>
+      <p class="token-step">1 · Follow me on all 3</p>
+      <div class="token-steps">
+        <a class="step" data-follow="x" href="https://x.com/Nihal_rodge" target="_blank" rel="noopener"><span class="tick" aria-hidden="true"></span>Follow on X</a>
+        <a class="step" data-follow="g" href="https://github.com/MrSpideyNihal" target="_blank" rel="noopener"><span class="tick" aria-hidden="true"></span>Follow on GitHub</a>
+        <a class="step" data-follow="c" href="https://buymeacoffee.com/nihalrodge" target="_blank" rel="noopener"><span class="tick" aria-hidden="true"></span>Follow on Buy Me a Coffee</a>
+      </div>
+      <p class="token-step">2 · Who do you want to meet? <span id="token-lock">🔒</span></p>
+      <div class="token-row" id="token-pick">
+        <button class="chip-btn" type="button" data-want="f">👩 Women</button>
+        <button class="chip-btn" type="button" data-want="m">👨 Men</button>
+        <button class="chip-btn" type="button" data-want="">Anyone</button>
+      </div>
+      <div class="token-row">
+        <span class="token-lbl">You are</span>
+        <button class="chip-btn" type="button" data-gender="m">Man</button>
+        <button class="chip-btn" type="button" data-gender="f">Woman</button>
+        <button class="chip-btn" type="button" data-gender="">Skip</button>
+      </div>
+      <p class="note">About 7 in 10 of your matches will be who you picked, when someone like that is free. Gender is self-reported and never shown to anyone.</p>
+    </div>
+  </section>
+
+  <!-- ---------- ad panel + footer (not on the chat screen) ---------- -->
+  <section class="sponsors" id="sponsors" aria-labelledby="sponsors-title">
+    <div class="card sponsors-card">
+      <h2 id="sponsors-title">Sponsored by</h2>
+      <div class="sponsor-grid" id="sponsor-grid"></div>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot">
+    <p class="follow">
+      Built by Nihal.
+      <a class="btn btn-small btn-yellow" href="https://x.com/Nihal_rodge" data-follow="x" target="_blank" rel="noopener">Follow me on X</a>
+      <a class="btn btn-small" href="https://github.com/MrSpideyNihal" data-follow="g" target="_blank" rel="noopener">Follow on GitHub</a>
+      <a class="btn btn-small" href="https://buymeacoffee.com/nihalrodge" data-follow="c" target="_blank" rel="noopener">Buy me a coffee</a>
+    </p>
+    <p>No sign-up, no accounts. Your swipes stay in your browser and are only shared with the person you're matched with. Chats go straight from one browser to the other through our server's memory and are never saved, logged or read. Close the tab and they're gone.</p>
+    <p>18+ only. Report blocks the person and skips them. People who get reported a lot are kicked.</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

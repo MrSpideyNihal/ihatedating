@@ -1,0 +1,14 @@
+# The matchmaker Worker. It only hosts the Durable Object; the site itself is the
+# Pages project one folder up, which reaches this object through a binding.
+name = "ihatedating-match"
+main = "index.js"
+compatibility_date = "2025-09-01"
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "MATCH"
+class_name = "Matchmaker"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Matchmaker"]

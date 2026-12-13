@@ -1,0 +1,16 @@
+{
+  "name": "ihatedating",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Swipe what you love and hate, then chat with your total opposite. No login, nothing saved.",
+  "scripts": {
+    "dev:match": "wrangler dev -c match/wrangler.toml --port 8787",
+    "dev": "wrangler pages dev --port 8788",
+    "deploy:match": "wrangler deploy -c match/wrangler.toml",
+    "deploy": "wrangler pages deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

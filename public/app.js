@@ -1,6 +1,6 @@
-import { DECK, DECK_VERSION, PER_PERSON, DAILY_SHARED } from './deck.js?v=202612132045';
-import { SPONSORS, SLOTS, CONTACT_URL } from './sponsors.js?v=202612132045';
-import { randomNick } from './nickname.js?v=202612132045';
+import { DECK, DECK_VERSION, PER_PERSON, DAILY_SHARED } from './deck.js?v=202612140644';
+import { SPONSORS, SLOTS, CONTACT_URL } from './sponsors.js?v=202612140644';
+import { randomNick, fitsRegion } from './nickname.js?v=202612140644';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -10,7 +10,8 @@ const store = {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- state ----------
-let nick = store.get('ihd.nick') || randomNick();
+let nick = store.get('ihd.nick');
+if (!nick || !fitsRegion(nick)) nick = randomNick();
 let answers = '';            // one letter per pool card: L love, H hate, S skipped, - not shown
 let picks = [];             // the pool positions this person swipes, in swipe order
 let deckIndex = 0;
@@ -81,16 +82,27 @@ $('quick').hidden = !savedAnswers;
 $('age').checked = store.get('ihd.18') === '1';
 function syncAge() {
   const ok = $('age').checked;
-  $('start').disabled = !ok;
-  $('quick').disabled = !ok;
-  $('age-hint').hidden = ok;
+  if (ok) $('age-box').classList.remove('nudge');
   store.set('ihd.18', ok ? '1' : '0');
 }
 $('age').addEventListener('change', syncAge);
 syncAge();
 
-$('start').addEventListener('click', startDeck);
+// Start stays tappable; without the 18+ tick it points at the box instead.
+function ageOk() {
+  if ($('age').checked) return true;
+  const box = $('age-box');
+  box.classList.remove('nudge');
+  void box.offsetWidth; // restart the shake
+  box.classList.add('nudge');
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Tick the 18+ box first');
+  return false;
+}
+
+$('start').addEventListener('click', () => { if (ageOk()) startDeck(); });
 $('quick').addEventListener('click', () => {
+  if (!ageOk()) return;
   answers = savedAnswers;
   findMatch();
 });
@@ -361,7 +373,7 @@ function onMessage(m) {
     case 'wait':
       setOnline(m.online);
       setWaiting(m.online > 1
-        ? 'Nobody free who disagrees enough yet. Stay here, we match you the moment someone joins.'
+        ? 'Finding the person who disagrees with you the most. This takes a few seconds.'
         : 'You\'re the only one here right now. Stay on this screen, or send the link to someone you disagree with.');
       break;
     case 'match': setOnline(m.online); startChat(m); tokenUsed(m); break;
@@ -430,6 +442,13 @@ function startChat(m) {
     chips.appendChild(chip);
   }
   if (!clashes.length) chips.innerHTML = '<span class="chip">No clashes. Find something new to fight about.</span>';
+  chips.prepend(shareBtn); // the chips are rebuilt for every match; the share button leads them
+  lastClash = {
+    them: m.nick, count: clashes.length, shared, pct, tag: verdict(pct, shared),
+    rows: clashes.map((i) => ({ e: DECK[i].e, t: DECK[i].t, me: answers[i], them: m.a[i] })),
+  };
+  lastCard = null;
+  clashCard(lastClash).then((blob) => { lastCard = blob; }).catch(() => {});
 
   systemLine(`You matched with ${m.nick}. Be nice, they're a real person. Never share your number or socials.`);
   if (clashes.length) {
@@ -582,7 +601,7 @@ if (window.visualViewport) {
 // this browser and used up the first time it lands. Paid tokens: bought through Dodo,
 // counted by the matchmaker against a random pass code this browser keeps; strict, and
 // spent only when the match lands. Your gender and wish go to the matchmaker only.
-const FOLLOWS = ['x', 'p', 'u'];
+const FOLLOWS = ['x', 'c', 'u'];
 const followCount = () => FOLLOWS.filter((f) => followed.includes(f)).length;
 const unlocked = () => followCount() === FOLLOWS.length;
 let freeUsed = store.get('ihd.free') === 'used';
@@ -639,7 +658,7 @@ function renderToken() {
     : m === 'free' ? `Free token on: about a 7 in 10 chance your next match is ${wantLabel()}.`
     : freeAvail() || paidLeft > 0 ? 'Now pick who you want to meet.'
     : freeUsed ? `Your free token is used.${payOn ? ' Buy a token to choose again.' : ''}`
-    : `Do all ${FOLLOWS.length} for a free token.${followCount() ? ` ${followsLeft} left.` : ''}`;
+    : `Do ${FOLLOWS.length === 2 ? 'both' : `all ${FOLLOWS.length}`} for a free token.${followCount() ? ` ${followsLeft} left.` : ''}`;
   $('teaser-sub').textContent = m === 'paid' ? `Token on: ${want === 'f' ? 'women' : 'men'} only ✓ (${paidLeft} left)`
     : m === 'free' ? `Free token on: mostly ${want === 'f' ? 'women' : 'men'} ✓`
     : open ? 'Token ready! Tap to pick who you meet.'
@@ -753,6 +772,129 @@ document.querySelectorAll('[data-want]').forEach((b) => b.addEventListener('clic
 document.querySelectorAll('[data-gender]').forEach((b) => b.addEventListener('click', () => setGender(b.dataset.gender)));
 renderToken();
 loadTokens();
+
+// ---------- share card ----------
+// A post-ready image of this match, drawn on a canvas. It's made when the chat starts so
+// the share sheet can open straight from the tap (iPhones only allow that right away).
+let lastClash = null;
+let lastCard = null;
+const shareBtn = $('share-clash');
+
+function fit(ctx, text, max) {
+  if (ctx.measureText(text).width <= max) return text;
+  while (text.length > 1 && ctx.measureText(`${text}…`).width > max) text = text.slice(0, -1);
+  return `${text}…`;
+}
+
+function box(ctx, x, y, w, h, r, fill, stroke, line) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.lineWidth = line; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+
+async function clashCard(c) {
+  try { await document.fonts.ready; } catch {}
+  const W = 1080, H = 1350;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const ink = '#1f1b16', yellow = '#f6d868', hate = '#ff6b5b', muted = '#7b7367';
+  const disp = '"Bricolage Grotesque", Inter, system-ui, sans-serif';
+  const body = 'Inter, system-ui, sans-serif';
+
+  x.fillStyle = '#faf6ec';
+  x.fillRect(0, 0, W, H);
+  x.fillStyle = '#e9e1cd';
+  for (let yy = 24; yy < H; yy += 36) for (let xx = 24; xx < W; xx += 36) { x.beginPath(); x.arc(xx, yy, 2.2, 0, 7); x.fill(); }
+
+  x.save();
+  x.translate(W / 2, 74);
+  x.rotate(-0.02);
+  x.fillStyle = ink;
+  x.fillRect(-W, -40, W * 2, 80);
+  x.fillStyle = yellow;
+  x.font = `800 30px ${disp}`;
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('NO LOGIN  ✕  OPPOSITES ONLY  ✕  I HATE DATING  ✕  NO LOGIN', 0, 2);
+  x.restore();
+
+  const L = 70, CW = W - 2 * L, top = 170, CH = 900;
+  box(x, L, top + 14, CW, CH, 44, ink);
+  box(x, L, top, CW, CH, 44, '#fffdf7', ink, 6);
+  x.textAlign = 'left';
+  x.textBaseline = 'alphabetic';
+  let y = top + 110;
+  x.fillStyle = muted;
+  x.font = `700 32px ${body}`;
+  x.fillText('I MATCHED WITH MY TOTAL OPPOSITE', L + 60, y);
+  y += 96;
+  x.fillStyle = ink;
+  x.font = `800 80px ${disp}`;
+  x.fillText(fit(x, `Me vs ${c.them}`, CW - 120), L + 60, y);
+  y += 84;
+  x.font = `800 52px ${disp}`;
+  x.fillText(c.shared ? `We disagree on ${c.count} of ${c.shared}` : 'We agree on nothing yet', L + 60, y);
+  y += 60;
+  x.fillStyle = '#c8322a';
+  x.font = `800 30px ${body}`;
+  x.fillText(c.tag.toUpperCase(), L + 60, y);
+  y += 34;
+  box(x, L + 60, y, CW - 120, 34, 17, '#fffdf7', ink, 5);
+  if (c.pct > 0) box(x, L + 63, y + 3, Math.max(28, (CW - 126) * c.pct), 28, 14, hate);
+  y += 100;
+  x.font = `600 40px ${body}`;
+  const rows = c.rows.slice(0, 5);
+  if (!rows.length) { x.fillStyle = muted; x.fillText('Suspiciously similar. We agreed on everything.', L + 60, y); }
+  for (const r of rows) {
+    const mark = (v) => (v === 'L' ? '❤️' : '💀');
+    x.fillStyle = ink;
+    x.fillText(fit(x, `${r.e} ${r.t}`, CW - 480), L + 60, y);
+    x.textAlign = 'right';
+    x.fillText(`me ${mark(r.me)}  them ${mark(r.them)}`, L + CW - 60, y);
+    x.textAlign = 'left';
+    y += 74;
+  }
+  if (c.rows.length > rows.length) { x.fillStyle = muted; x.font = `600 34px ${body}`; x.fillText(`+${c.rows.length - rows.length} more fights`, L + 60, y); }
+
+  box(x, L, 1120, CW, 170, 36, yellow, ink, 6);
+  x.fillStyle = ink;
+  x.font = `700 40px ${body}`;
+  x.fillText('Find your total opposite →', L + 50, 1188);
+  x.font = `800 64px ${disp}`;
+  x.fillText('ihatedating.app', L + 50, 1258);
+
+  return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('no image'))), 'image/png'));
+}
+
+shareBtn.addEventListener('click', async () => {
+  if (!lastClash) return;
+  const text = `Matched with my total opposite on ihatedating.app: we disagree on ${lastClash.count} of ${lastClash.shared} 💀`;
+  try {
+    const blob = lastCard || await clashCard(lastClash);
+    const file = new File([blob], 'my-opposite.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], text });
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'my-opposite.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Image saved. Post it with ihatedating.app 🔥', 4000);
+  } catch (e) {
+    if (e?.name !== 'AbortError') toast('Could not make the image, try again.');
+  }
+});
 
 // ---------- $HATE ----------
 $('copy-ca').addEventListener('click', async () => {

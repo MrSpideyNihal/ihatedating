@@ -8,14 +8,14 @@ disagrees with you the most. Then you chat. Then you argue.
 No login. No accounts. Chats are relayed in memory only and never stored.
 
 ## How it works
-- **Deck:** 10 cards from a pool of 42. Four are shared by everyone that day (so any two people
-  have something to compare), six are random. India-only cards only go to people in India.
+- **Deck:** 10 cards from a pool of 42. Six are shared by everyone that day (so any two people
+  have something to compare), four are random. India-only cards only go to people in India.
 - **Matching:** one Cloudflare Durable Object holds every open WebSocket and pairs you with the
   waiting person whose swipes clash with yours the most.
 - **Chat:** messages go browser → Durable Object memory → browser. Nothing is written to storage
   or logged. Links are stripped, messages are rate-limited, and reported users get blocked/kicked.
 - **Optional "choose who you meet":** self-reported gender, used only for matching and never
-  shown to anyone. Following the four listed accounts gives one free token (7 in 10 odds).
+  shown to anyone. Doing the listed follow tasks gives one free token (7 in 10 odds).
 - **Paid match tokens** (Dodo Payments): strict matching with the gender you pick, spent only
   when that match happens, returned if the other person leaves within 30 seconds. The
   matchmaker stores only a random pass code, its token count and the credited payment IDs.

@@ -211,6 +211,10 @@ h1 { margin: 0 0 14px; font-size: clamp(38px, 9vw, 64px); line-height: 0.98; fon
   cursor: pointer;
 }
 .age input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--ink); }
+.age.nudge { outline: 3px solid var(--hate); outline-offset: 2px; animation: shake 0.4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.hero .token-teaser { margin: 16px 0 0; }
+.hero .token-wrap { margin: 14px 0 0; }
 
 /* ---------- deck ---------- */
 .deck-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 14px; margin-bottom: 18px; }
@@ -364,6 +368,7 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 .clash { padding: 10px 12px; margin-bottom: 10px; border: 2px solid var(--ink); border-radius: 16px; background: var(--yellow-soft); }
 .clash-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .clash-score { font: 800 17px/1.1 var(--display); }
+.clash-chips .share-btn { flex: none; background: var(--yellow); cursor: pointer; font-family: inherit; }
 .clash-tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #c8322a; }
 .clash-chips { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .clash-chips::-webkit-scrollbar { display: none; }
@@ -432,7 +437,7 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 
 /* ---------- match token ---------- */
 .token-wrap { max-width: 720px; margin: 0 auto; padding: 0 18px 24px; }
-.hero .token-wrap { padding: 0; margin: 0 0 16px; }
+.hero .token-wrap { padding: 0; }
 .wait .token-wrap { max-width: 560px; padding: 0; margin: 0 auto 18px; text-align: left; }
 .token-teaser {
   display: flex;
@@ -460,7 +465,7 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 .token-ticket { font-size: 30px; line-height: 1; }
 .token h2 { margin: 0 0 2px; font-size: 22px; }
 .token-head p { margin: 0; font-size: 14px; color: #4a443b; }
-.token-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+.token-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
 .step {
   display: flex;
   align-items: center;
@@ -478,6 +483,8 @@ body[data-screen="chat"] .top { flex: none; width: 100%; padding-top: 10px; }
 }
 .step .tick { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; font-size: 12px; }
 .step.done { background: var(--love-soft); }
+.step { min-width: 0; overflow-wrap: anywhere; }
+.step-ad { grid-column: 1 / -1; }
 .step-logo { flex: none; width: 22px; height: 22px; border-radius: 6px; object-fit: cover; }
 .ad-tag { margin-left: auto; padding: 1px 6px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--card); font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
 .step.done .tick { background: var(--love); }
@@ -611,7 +618,25 @@ a.logo { color: var(--ink); text-decoration: none; }
   .stack { margin-bottom: 16px; }
 }
 
+/* Home screen: keep "Start swiping" on the first screen of phones and laptops. */
+@media (max-width: 560px), (max-height: 860px) {
+  .sticker-row { display: none; }
+  .hero { padding-top: 0; }
+  #s-intro { padding-top: 14px; }
+  .hero h1 { margin-bottom: 10px; }
+  .hero .lede { margin-bottom: 14px; }
+  .you-card { padding: 10px 14px; margin-bottom: 10px; }
+  .age { padding: 10px 14px; margin-bottom: 12px; }
+}
+@media (max-width: 560px) {
+  .hero h1 { font-size: clamp(32px, 9vw, 40px); }
+  .hero .lede { font-size: 15.5px; }
+  .you-card b { font-size: 19px; }
+  .btn-big { padding: 15px 22px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .age.nudge { animation: none; }
   .tape-run, .radar i, .radar span, .dot { animation: none; }
   .radar i { opacity: 0.3; }
 }

@@ -8,8 +8,10 @@
 // Only list brands that have actually agreed to sponsor the site.
 
 export const SPONSORS = [
-  { name: 'Uncensored AI', tagline: 'Chat, images, voice and characters. Try free.', url: 'https://uncensored.com/?utm_source=ihatedating',
+  { name: 'uncensored.com', tagline: 'Uncensored AI: chat, images, voice and characters. Try free.', url: 'https://uncensored.com/?utm_source=ihatedating',
     logo: '/sponsors/uncensored.png', badge: 'Ad' },
+  { name: 'Zendalona', tagline: 'Free, open-source accessibility tech for the visually impaired.', url: 'https://zendalona.com/?utm_source=ihatedating',
+    logo: '/sponsors/zendalona.png', badge: 'Ad' },
 ];
 
 export const SLOTS = 3;                              // sponsor tiles shown, filled or open

@@ -24,6 +24,12 @@ const RECENT_MS = 90 * 1000;  // ...for this long, so quiet hours don't leave tw
 const WANT_ODDS = 0.7;        // a free token picks its gender this often, when one is waiting
 const REFUND_MS = 30 * 1000;  // a paid token comes back if the other person leaves this fast
 const MAX_QTY = 100;          // tokens one payment can credit
+const TICK_MS = 1500;         // while people wait, pair the best opposites this often
+const POOL_CAP = 400;         // longest-waiting people looked at per tick
+// How strong an opposite you need, by how long you've waited: [waited under ms, share of
+// shared cards you must disagree on]. After the last step anyone will do.
+const BAR = [[3000, 0.75], [6000, 0.5], [10000, 0.25]];
+const MIN_SHARED = 3;         // a "strong" match needs at least this many cards in common
 
 export class Matchmaker extends DurableObject {
   constructor(ctx, env) {
@@ -78,6 +84,7 @@ export class Matchmaker extends DurableObject {
         me.s = 'wait';
         ws.serializeAttachment(me);
         this.tryMatch(ws, me);
+        await this.keepTicking();
         break;
       }
       case 'pref': {
@@ -91,7 +98,7 @@ export class Matchmaker extends DurableObject {
         me.paid = Boolean(me.w && left > 0 && m.paid !== false);
         ws.serializeAttachment(me);
         if (me.pass) send(ws, { t: 'tokens', left });
-        if (me.s === 'wait') this.tryMatch(ws, me);
+        if (me.s === 'wait') { this.tryMatch(ws, me); await this.keepTicking(); }
         break;
       }
       case 'cancel': {
@@ -237,31 +244,86 @@ export class Matchmaker extends DurableObject {
     this.typingAt.delete(me.id);
   }
 
-  // Pair me with the waiting person I disagree with most. Ties go to whoever has waited
-  // longest. People either of us reported, swiped left on or just skipped are left out.
-  // Gender wishes: with a paid token the wrong gender is always skipped (the holder can
-  // turn that off and keep the token). Otherwise the pair is skipped 7 times in 10, so
-  // the person still gets matched eventually if nobody right comes.
+  // Can these two be paired at all? Leaves out people either of you reported, swiped
+  // left on or just skipped. Gender wishes: a paid token always skips the wrong gender
+  // (the holder can switch that off and keep the token); a free one skips it 7 in 10.
+  allowed(me, them) {
+    if (me.avoid.includes(them.id) || isRecent(me, them.id)) return false;
+    if (them.avoid.includes(me.id) || isRecent(them, me.id)) return false;
+    if (them.w && them.w !== me.g && (them.paid || Math.random() < WANT_ODDS)) return false;
+    if (me.w && me.w !== them.g && (me.paid || Math.random() < WANT_ODDS)) return false;
+    return true;
+  }
+
+  // Score a possible pair, or null if it isn't opposite enough yet for either person.
+  // The bar starts high and drops the longer each of you has waited (BAR above).
+  rate(a, b, now) {
+    const { clash, shared } = compare(a.a, b.a);
+    const ratio = shared ? clash / shared : 0;
+    for (const x of [a, b]) {
+      const need = needFor(now - (x.since || now));
+      if (need && (shared < MIN_SHARED || ratio < need)) return null;
+    }
+    return clash * 1000 - (shared - clash) * 10;
+  }
+
+  // On "find": match right away only if a strong enough opposite is already waiting.
+  // Otherwise the tick below keeps looking and lowers the bar as time passes.
   tryMatch(ws, me) {
+    const now = Date.now();
     let best = null;
     for (const other of this.ctx.getWebSockets()) {
       if (other === ws) continue;
       const them = other.deserializeAttachment();
-      if (!them || them.s !== 'wait' || them.id === me.id) continue;
-      if (me.avoid.includes(them.id) || isRecent(me, them.id)) continue;
-      if (them.avoid.includes(me.id) || isRecent(them, me.id)) continue;
-      // Paid tokens are strict: never matched with the wrong gender. Free ones skip 7 in 10.
-      if (them.w && them.w !== me.g && (them.paid || Math.random() < WANT_ODDS)) continue;
-      if (me.w && me.w !== them.g && (me.paid || Math.random() < WANT_ODDS)) continue;
-      const { clash, shared } = compare(me.a, them.a);
-      const score = clash * 1000 - (shared - clash) * 10;
-      if (!best || score > best.score || (score === best.score && them.since < best.them.since)) {
-        best = { other, them, score };
-      }
+      if (!them || them.s !== 'wait' || them.id === me.id || !this.allowed(me, them)) continue;
+      const score = this.rate(me, them, now);
+      if (score === null) continue;
+      if (!best || score > best.score || (score === best.score && them.since < best.them.since)) best = { other, them, score };
     }
     if (!best) return send(ws, { t: 'wait', online: this.online() });
+    this.pair(ws, me, best.other, best.them);
+  }
 
-    const { other, them } = best;
+  // Every TICK_MS while two or more people wait: look at everyone waiting together and
+  // pair the strongest opposites first.
+  async keepTicking() {
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+  }
+
+  async alarm() {
+    const now = Date.now();
+    const pool = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment();
+      if (att && att.s === 'wait') pool.push({ ws, att });
+    }
+    if (pool.length < 2) return;
+    pool.sort((x, y) => x.att.since - y.att.since);
+    const look = pool.slice(0, POOL_CAP);
+    const pairs = [];
+    for (let i = 0; i < look.length; i++) {
+      for (let j = i + 1; j < look.length; j++) {
+        const a = look[i].att, b = look[j].att;
+        if (!this.allowed(a, b)) continue;
+        const score = this.rate(a, b, now);
+        if (score !== null) pairs.push({ i, j, score });
+      }
+    }
+    pairs.sort((p, q) => q.score - p.score || look[p.i].att.since - look[q.i].att.since);
+    const used = new Set();
+    for (const { i, j } of pairs) {
+      if (used.has(i) || used.has(j)) continue;
+      used.add(i); used.add(j);
+      this.pair(look[i].ws, look[i].att, look[j].ws, look[j].att);
+    }
+    // Keep ticking while there's someone left to pair, unless nothing worked and every
+    // bar is already at "anyone" (then only a new arrival can change things).
+    const left = pool.length - used.size;
+    const stillLowering = pool.some((x) => x.att.s === 'wait' && needFor(now - x.att.since) > 0);
+    if (left >= 2 && (pairs.length || stillLowering)) await this.ctx.storage.setAlarm(Date.now() + TICK_MS);
+  }
+
+  pair(ws, me, other, them) {
     me.s = 'chat'; me.p = them.id;
     them.s = 'chat'; them.p = me.id;
     // Spend tokens before anyone hears about the match. tok tells only the holder.
@@ -338,6 +400,11 @@ export class Matchmaker extends DurableObject {
 function newPass() {
   const b = crypto.getRandomValues(new Uint8Array(18));
   return 'ps_' + btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function needFor(waited) {
+  for (const [ms, ratio] of BAR) if (waited < ms) return ratio;
+  return 0;
 }
 
 function compare(a, b) {

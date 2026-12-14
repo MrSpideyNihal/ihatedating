@@ -7,7 +7,7 @@
 // Cards marked `in` only make sense in India, so only people in India get them.
 export const DECK_VERSION = '3';
 export const PER_PERSON = 10;
-export const DAILY_SHARED = 4;
+export const DAILY_SHARED = 6;
 
 export const DECK = [
   { e: '🍍', t: 'Pineapple on pizza', s: 'Sweet, juicy, controversial.' },
